@@ -201,14 +201,14 @@ int main(int argc, char *argv[]) {
     }
     int my_count = pat_counts[world_rank];
     int my_begin = pat_displs[world_rank];
-    int my_end   = my_begin + my_count; /* opzionale; non usato direttamente */
+    int my_end   = my_begin + my_count; /* opzionale, non usato direttamente */
 
     /* --- TIMER compute --- */
     MPI_Barrier(MPI_COMM_WORLD);
     double ttotal = cp_Wtime();
 
     /* compute: OMP sui pattern del blocco */
-    unsigned long *pat_found_local = (unsigned long*) malloc(sizeof(unsigned long)*my_count);
+    unsigned long *pat_found_local = (unsigned long*) malloc(sizeof(unsigned long)*my_count); 
     for (int j=0;j<my_count;j++) pat_found_local[j] = ULONG_MAX;
 
     #pragma omp parallel for schedule(dynamic,1)
@@ -222,7 +222,7 @@ int main(int argc, char *argv[]) {
 
         /* limiti: [0 .. max_start] inclusi */
         unsigned long max_start = seq_length - L;
-        size_t remain = (size_t)(max_start + 1);
+        size_t remain = (size_t)(max_start + 1); 
 
         const char *pos = sequence;    /* inizio finestra corrente */
         while (remain > 0) {
@@ -249,10 +249,8 @@ int main(int argc, char *argv[]) {
                 pat_found_global, pat_counts, pat_displs, MPI_UNSIGNED_LONG,
                 0, MPI_COMM_WORLD);
 
-    /* stop timer */
     MPI_Barrier(MPI_COMM_WORLD);
     ttotal = cp_Wtime() - ttotal;
-
     /* post-processing su root */
     if (world_rank==0) {
         int pat_matches = 0;
@@ -280,11 +278,10 @@ int main(int argc, char *argv[]) {
         }
         for (unsigned long i=0;i<seq_length;i++) {
             if (seq_matches[i] != NOT_FOUND)
-                checksum_matches = (checksum_matches + (unsigned long)seq_matches[i]) % CHECKSUM_MAX;
+                checksum_matches = (checksum_matches + (unsigned long)seq_matches[i]) % CHECKSUM_MAX; 
         }
-
         printf("\nTime: %lf\n", ttotal);
-        printf("Result: %d, %lu, %lu\n\n", pat_matches, checksum_found, checksum_matches);
+        printf("Result: %d, %lu, %lu\n\n", pat_matches, checksum_found, checksum_matches); 
 
         free(pat_found_ul);
         free(seq_matches);

@@ -6,11 +6,6 @@
  * - Early stop cooperativo nel blocco via atomicMin su best locale
  * - Risultato: primo indice di match per pattern (o NOT_FOUND)
  *
- * Build:
- *   nvcc -O3 -arch=sm_70 -Xcompiler -O3,-Wall align_cuda.cu -o align_cuda
- *
- * Esecuzione (stessi argomenti della sequenziale):
- *   ./align_cuda 1000000 0.25 0.25 0.25  200 80 10  200 80 10  400000 1000 M 123456
  */
 
 #include <cuda_runtime.h>
@@ -32,7 +27,7 @@ static double cp_Wtime(){
     return tv.tv_sec + 1.0e-6 * tv.tv_usec;
 }
 
-/* -------------------- RNG / helpers (come sequenziale) -------------------- */
+/* -------------------- RNG / helpers  -------------------- */
 #include "rng.c"
 
 static void generate_rng_sequence( rng_t *random, float prob_G, float prob_C, float prob_A,
@@ -94,7 +89,7 @@ static void increment_matches( int pat, unsigned long *pat_found, unsigned long 
 #endif
 
 #ifndef BLOCKS_PER_PATTERN
-#define BLOCKS_PER_PATTERN 8   // aumenta se hai poche pattern e sequenza lunga
+#define BLOCKS_PER_PATTERN 8  
 #endif
 
 /* confronto semplice (byte-a-byte) */
@@ -107,20 +102,12 @@ bool match_at(const char* __restrict__ seq, const char* __restrict__ pat, u64 L)
     return true;
 }
 
-/*
- * grid:
- *  - grid.x = numPatterns
- *  - grid.y = blocksPerPattern (per parallelizzare gli start su più blocchi)
- * block.x = TPB
- *
- * d_found[p] esce con l'indice minimo del primo match, o ULLONG_MAX se nessuno.
- */
 __global__ void find_first_match_kernel(
-    const char* __restrict__ d_seq, u64 N,
-    const char* __restrict__ d_pflat,
-    const u64*  __restrict__ d_poff,
-    const u64*  __restrict__ d_plen,
-    u64*        __restrict__ d_found
+    const char* __restrict__ d_seq, u64 N, 
+    const char* __restrict__ d_pflat, 
+    const u64*  __restrict__ d_poff, 
+    const u64*  __restrict__ d_plen, 
+    u64*        __restrict__ d_found 
 ){
     const int p = blockIdx.x;
     const u64 L = d_plen[p];
@@ -141,7 +128,7 @@ __global__ void find_first_match_kernel(
     __syncthreads();
 
     for (u64 s = start0 + threadIdx.x; s < start1; s += blockDim.x){
-        // lettura rilassata di s_best per early stop
+        // lettura di s_best per early stop
         u64 best_now = s_best;
         if (s >= best_now) break;
 
@@ -149,7 +136,7 @@ __global__ void find_first_match_kernel(
         if (match_at(d_seq + s, pat, L)){
             atomicMin(&s_best, s);
         }
-    }
+    } 
     __syncthreads();
 
     if (threadIdx.x==0 && s_best != ULLONG_MAX){
@@ -187,7 +174,7 @@ int main(int argc, char* argv[]){
 
     CUDA_CHECK(cudaSetDevice(0));
 
-    /* Genera dati su host (come la sequenziale) */
+    /* Genera dati su host  */
     rng_t random = rng_new(seed);
 
     char *sequence = (char*)malloc(sizeof(char)*seq_length);
@@ -293,7 +280,7 @@ int main(int argc, char* argv[]){
     }
     free(pat_found64);
 
-    /* -------------------- post-processing (come sequenziale) -------------------- */
+    /* -------------------- post-processing  -------------------- */
     int pat_matches = 0;
     unsigned long checksum_found = 0, checksum_matches = 0;
 
